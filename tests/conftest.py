@@ -27,7 +27,7 @@ from types_boto3_iam.client import IAMClient
 from types_boto3_ssm.client import SSMClient
 from types_boto3_sts.client import STSClient
 
-from temt import aws, cli, conf, ingress, lock, msg, names, proc, wait
+from temt import aws, cli, conf, ingress, lock, msg, names, proc, verbose, wait
 from temt.conf import Conf
 from temt.names import Service
 
@@ -44,7 +44,8 @@ def process_state(monkeypatch: pytest.MonkeyPatch) -> None:
     """main が書き換えるモジュール変数と環境変数を、テストごとに初期値へ戻す。
 
     main はリージョンの環境変数を os.environ から直に取り除くので、先に monkeypatch で
-    取り除いておき、テストの後に手元の値へ戻させる。
+    取り除いておき、テストの後に手元の値へ戻させる。--verbose が立てる冗長モードの環境変数も、
+    同じく戻させる。
     """
     monkeypatch.setattr(conf, "OPTION_PROFILE", None)
     monkeypatch.setattr(conf, "OPTION_REGION", None)
@@ -52,6 +53,9 @@ def process_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(msg, "_only_stderr", False)
     for name in conf.REGION_ENV:
         monkeypatch.delenv(name, raising=False)
+    # 無い変数の delenv は控えを残さないので、いったん置いてから取り除く
+    monkeypatch.setenv(verbose.ENV, "")
+    monkeypatch.delenv(verbose.ENV)
 
 
 @pytest.fixture(autouse=True)

@@ -30,6 +30,8 @@ avoid the ones marked "not".
 | credentials | 資格情報 | |
 | hierarchy (of SSM parameter names) | 階層 | |
 | stdout, stderr | 標準出力、標準エラー出力 | |
+| verbose mode (`--verbose`, `TEMT_VERBOSE`) | 冗長モード | |
+| external command | 外部コマンド | `ssh`, `ssh-keygen`, `aws` |
 | environment line (account, region, profile) | 環境の行 | Printed on stderr by commands without `--svc` |
 | deadline | 締め切り | Timeout of one waiting stage |
 

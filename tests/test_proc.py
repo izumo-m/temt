@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from temt import proc
+from temt import proc, verbose
 from temt.msg import TemtError
 
 
@@ -92,3 +92,22 @@ def test_read_returns_the_output_and_shows_the_errors(capfd: pytest.CaptureFixtu
     code, out = proc.read(["sh", "-c", "cat; echo i-0abc; echo waiting >&2; exit 2"])
     assert (code, out) == (2, "i-0abc\n")
     assert capfd.readouterr().err == "waiting\n"
+
+
+def test_every_way_to_run_tells_the_command_in_verbose_mode(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """冗長モードでは、実行する前に、そのコマンドを標準エラー出力に知らせる。"""
+    argv = [sys.executable, "-c", "print('hi')"]
+    line = f"temt: run: {sys.executable} -c 'print('\"'\"'hi'\"'\"')'\n"
+    assert proc.run(argv) == "hi\n"
+    assert proc.stream(argv) == 0
+    assert proc.capture(argv) == (0, b"hi\n")
+    assert capfd.readouterr() == ("hi\n", "")
+    verbose.enable()
+    assert proc.run(argv) == "hi\n"
+    assert capfd.readouterr() == ("", line)
+    assert proc.stream(argv) == 0
+    assert capfd.readouterr() == ("hi\n", line)
+    assert proc.read(argv) == (0, "hi\n")
+    assert capfd.readouterr() == ("", line)

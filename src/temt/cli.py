@@ -1,9 +1,9 @@
 """コマンドラインの入口。click で temt <対象> <動詞> [引数] [コマンドラインオプション] を読む。
 
 対象は click のグループ、動詞はコマンドで、短縮形は、表すコマンドを別の名前で temt に
-足したものである。--svc、--profile、--region だけは、temt の直後にも、コマンドの後ろにも
-置ける。サービスのコマンドは --svc を temt の直後に置き、ssh の ProxyCommand はコマンドの
-後ろに置く。
+足したものである。--svc、--profile、--region、--verbose だけは、temt の直後にも、コマンドの
+後ろにも置ける。サービスのコマンドは --svc を temt の直後に置き、ssh の ProxyCommand は
+コマンドの後ろに置く。
 
 コマンドの関数には docstring を書かない。click が使い方に出すので、コメントで書く。
 """
@@ -18,7 +18,7 @@ from typing import Any, TypeVar
 import click
 from click.core import ParameterSource
 
-from temt import conf, msg, options
+from temt import conf, msg, options, verbose
 from temt.msg import TemtError, UsageError
 from temt.names import (
     INSTANCE_ID_RULE,
@@ -289,6 +289,17 @@ def _svc(*, required: bool = True) -> Callable[[F], F]:
     )
 
 
+def _set_verbose(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+    """--verbose のコールバック。冗長モードを有効にする。"""
+    if value:
+        verbose.enable()
+
+
+# 冗長モード。temt の直後にも、コマンドの後ろにも置ける。値が無いので、両方に置いても
+# 食い違わない。コマンドの関数には渡さない
+_verbose = click.option("--verbose", is_flag=True, expose_value=False, callback=_set_verbose)
+
+
 def _profile_hint(service: Service | None) -> str:
     """資格情報でつまずいたときに、プロファイルを選べる場所を伝える。"""
     if service is None:
@@ -306,7 +317,7 @@ def _profile_hint(service: Service | None) -> str:
 
 
 def _aws(f: Callable[..., None]) -> Callable[..., None]:
-    """AWS を呼ぶコマンド。--profile と --region を足し、AWS の誤りを包む。
+    """AWS を呼ぶコマンド。--profile、--region、--verbose を足し、AWS の誤りを包む。
 
     使うプロファイルとリージョンは、--profile、--region と設定ファイルで決めるので、値は
     conf に渡し、f には渡さない。AWS を使う module は f の中で読み込む。module の先頭で
@@ -332,6 +343,7 @@ def _aws(f: Callable[..., None]) -> Callable[..., None]:
             raise TemtError(aws_error(e)) from e
 
     # click は、下に書いたオプションほど後ろに並べる
+    run = _verbose(run)
     for flag, metavar in (("--region", "REGION"), ("--profile", "PROFILE")):
         name = flag.removeprefix("--")
         run = click.option(
@@ -341,7 +353,10 @@ def _aws(f: Callable[..., None]) -> Callable[..., None]:
 
 
 def _local(f: Callable[..., None]) -> Callable[..., None]:
-    """AWS を呼ばないコマンド。temt の直後に置いた --profile と --region も誤りとする。"""
+    """AWS を呼ばないコマンド。temt の直後に置いた --profile と --region も誤りとする。
+
+    --verbose は受け付ける。知らせる呼び出しが無いだけである。
+    """
 
     @functools.wraps(f)
     def run(**kwargs: Any) -> None:
@@ -351,7 +366,7 @@ def _local(f: Callable[..., None]) -> Callable[..., None]:
                 raise click.UsageError(f"{flag} is not allowed; it does not call AWS.", ctx)
         f(**kwargs)
 
-    return run
+    return _verbose(run)
 
 
 _yes = click.option("--yes", is_flag=True)
@@ -462,6 +477,7 @@ class _Root(click.Group):
 @click.option("--svc", "service", type=SERVICE, multiple=True, callback=_single)
 @click.option("--profile", type=TEXT, metavar="PROFILE")
 @click.option("--region", type=TEXT, metavar="REGION")
+@_verbose
 @click.version_option(package_name=PREFIX)
 def cli(**_options: Any) -> None:
     # どのリージョンを使うかは temt が決めて渡す

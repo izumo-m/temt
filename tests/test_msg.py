@@ -24,6 +24,11 @@ def test_error_has_the_program_name(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().err == "temt: broken\n"
 
 
+def test_trace_has_the_program_name(capsys: pytest.CaptureFixture[str]) -> None:
+    msg.trace("run: ssh -G temt-web")
+    assert capsys.readouterr() == ("", "temt: run: ssh -G temt-web\n")
+
+
 def test_warn_has_the_program_name(capsys: pytest.CaptureFixture[str]) -> None:
     msg.warn("check this")
     assert capsys.readouterr().err == "temt: warning: check this\n"

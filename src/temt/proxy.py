@@ -18,7 +18,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from temt import aws, conf, home, instances, keys, msg, proc, relay, table
+from temt import aws, conf, home, instances, keys, msg, proc, relay, table, verbose
 from temt.msg import TemtError
 
 if TYPE_CHECKING:
@@ -262,6 +262,7 @@ def run(service: Service, port: int, user: str | None = None) -> None:
     env["AWS_PAGER"] = ""
     _align_profile(values, env)
     home.use_known_hosts(service, one.id)
+    verbose.command(argv)
     # exec の後は Python の出力バッファが失われるので、知らせたものを先に流す。標準エラー
     # 出力が閉じていても落ちない
     msg.flush()

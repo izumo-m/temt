@@ -1,4 +1,4 @@
-"""外部コマンドの確認と実行。"""
+"""外部コマンドの確認と実行。冗長モードなら、実行するコマンドを知らせる（verbose.command）。"""
 
 import os
 import shutil
@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from contextlib import suppress
 from typing import IO
 
-from temt import msg
+from temt import msg, verbose
 from temt.msg import TemtError
 from temt.table import printable
 
@@ -45,6 +45,7 @@ def run(argv: list[str]) -> str:
     入りうるからである。読めないバイトは対にならないサロゲートになり、表示するときは
     printable が置き換える。
     """
+    verbose.command(argv)
     done = subprocess.run(
         argv,
         stdin=subprocess.DEVNULL,
@@ -79,6 +80,7 @@ def stream(
     出力はそのまま見せる。data を渡せば標準入力に書き、渡さなければ標準入力を閉じる。
     env を渡せば、子の環境をそれにする。
     """
+    verbose.command(argv)
     msg.flush()
     with subprocess.Popen(
         argv,
@@ -105,6 +107,7 @@ def capture(argv: list[str], *, env: Mapping[str, str] | None = None) -> tuple[i
     ssh の ProxyCommand が出す待ちの知らせや、ssh 自身の誤りを利用者に見せるため、
     標準エラー出力は受け取らない。標準入力は閉じる。env を渡せば、子の環境をそれにする。
     """
+    verbose.command(argv)
     msg.flush()
     done = subprocess.run(
         argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, env=env, check=False
