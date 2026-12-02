@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `start` で新しく起動したときに、どの AMI から起動したかが、名前と ID で表示される。
+
 ## 3.0.1 - 2026-11-19
 
 ### Changed

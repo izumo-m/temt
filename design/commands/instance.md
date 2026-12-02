@@ -20,9 +20,13 @@ commands (finding, intermediate states, terminating, waiting and deadlines, lock
      in `stopping`, do not wait for the stop to finish. The launch template is not used,
      so launch template changes made by `apply` after the stop (AMI, instance type, ...)
      do not take effect.
-   - None: launch with `run-instances` from the default version of `<name>-template`.
-     If EC2 refuses because it does not see the instance profile `<name>`, exit saying
-     so, without a hint on what to do next. Do not wait and retry ([Right after
+   - None: launch with `run-instances` from the default version of `<name>-template`,
+     and report the launch with the AMI's name and ID (`describe-images` by the ID, any
+     owner, so Ubuntu's name shows too; the ID alone if the AMI is not found). A resume
+     and an instance already up do not show an AMI: the template's AMI may not be the
+     one they came from (the `IMAGE` column of `instance list` shows that). If EC2
+     refuses because it does not see the instance profile `<name>`, exit saying so,
+     without a hint on what to do next. Do not wait and retry ([Right after
      apply](#right-after-apply)). A refusal about another instance profile is shown as
      AWS gives it.
 3. With `--async`, finish here. Otherwise, if a resume was requested, wait until the old

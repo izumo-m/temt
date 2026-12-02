@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 from botocore.exceptions import ClientError
 
 from temt import msg, resources, wait
-from temt.aws import TAG_SERVICE, error_code, field
+from temt.aws import TAG_SERVICE, error_code, field, find_image
 from temt.msg import TemtError
 from temt.table import aws_error, printable
 
@@ -287,8 +287,22 @@ def launch(ec2: EC2Client, service: Service) -> str:
     if not started:
         raise TemtError(f"AWS did not start an instance from {service.launch_template}")
     instance_id = field(started[0], "InstanceId")
-    msg.info(f"launched {instance_id} from {service.launch_template}")
+    image_id = field(started[0], "ImageId")
+    msg.info(
+        f"launched {instance_id} from {service.launch_template}: {_image_label(ec2, image_id)}"
+    )
     return instance_id
+
+
+def _image_label(ec2: EC2Client, image_id: str) -> str:
+    """起動に使った AMI を、名前と ID で表す。名前が引けなければ ID だけにする。
+
+    Ubuntu の公開 AMI も名前で引けるよう、持ち主を限らずに ID で探す。起動した直後に
+    登録を解除されたなら、見つからない。
+    """
+    found = find_image(ec2, image_id)
+    name = str(found.get("Name") or "") if found else ""
+    return f"{printable(name)} ({image_id})" if name else image_id
 
 
 def delete_volumes(ec2: EC2Client, one: Instance) -> None:
