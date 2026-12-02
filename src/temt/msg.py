@@ -2,7 +2,7 @@
 
 進行の行や詳細の表示は標準出力に、警告、エラー、問いかけは標準エラー出力に書く。
 side を付けたものも標準エラー出力に書く。表だけを標準出力に残すための環境の行、diff と
-sg diff の no differences、警告やエラーに添える行である。標準出力が閉じていれば、
+sg diff の no differences、警告やエラーに添える行、冗長モードの行である。標準出力が閉じていれば、
 標準出力に書くものも標準エラー出力に書く。proxy は ssh の ProxyCommand として動き、標準出力は
 ssh の通信路なので、use_stderr を呼んで、すべてを標準エラー出力に書く。diff と
 sg diff は、変更だけを標準出力に残すよう、stderr_only のあいだ同じようにする。
@@ -196,6 +196,14 @@ def confirm(question: str | Callable[[], str], *, yes: bool) -> None:
 def warn(text: str) -> None:
     """注意を知らせる。プログラム名を付ける。"""
     _write(sys.stderr, f"{PROG}: warning: {text}\n")
+
+
+def trace(text: str) -> None:
+    """冗長モードで、これからすることを知らせる。プログラム名を付ける。
+
+    有効かどうかは、呼ぶ側（verbose）が確かめる。
+    """
+    _write(sys.stderr, f"{PROG}: {text}\n")
 
 
 def error(text: str) -> None:

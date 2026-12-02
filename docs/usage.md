@@ -159,9 +159,10 @@ ssh の経路（[直接接続](#直接接続)）は手元のネットワーク�
 
 ### 共通のコマンドラインオプション
 
-`--svc`、`--profile`、`--region` は、`temt` の直後にも、コマンドの後ろにも置ける。
-`temt --svc web start` も `temt start --svc web` も同じである。両方に置くと、引数の
-誤りになる。そのほかのコマンドラインオプションは、コマンドの後ろに置く
+`--svc`、`--profile`、`--region`、`--verbose` は、`temt` の直後にも、コマンドの後ろにも
+置ける。`temt --svc web start` も `temt start --svc web` も同じである。`--verbose` の
+ほかは、両方に置くと引数の誤りになる。そのほかのコマンドラインオプションは、コマンドの
+後ろに置く
 （`temt destroy --svc web --yes`）。`-` で始まる語はコマンドラインオプションとして
 読むので、`-` で始まる値は、`app set` の `<キー>=<値>` や `deploy` の `<名前>=<値>` の
 形か、値を取るコマンドラインオプションの直後に置く。
@@ -199,6 +200,24 @@ AWS のプロファイルを選ぶ `--profile <AWS のプロファイル>` と�
 `(none)` と出て、資格情報は AWS の `[default]` プロファイルや環境変数の鍵などから来ている。
 
     temt --profile work --region us-east-1 ami prune
+
+### 冗長モード
+
+`--verbose` を付けると、temt が呼ぶ AWS の API と、実行する外部コマンド（`ssh` など）が、
+1 行ずつ標準エラー出力に表示される。どのコマンドにも付けられる。
+
+    temt-<svc> deploy idle-shutdown --verbose
+
+API は aws-cli のサブコマンドの名前で表示され、渡すパラメータが JSON で添えられる。AWS の
+応答は表示されない。
+
+    temt: aws: ec2 describe-launch-templates {"LaunchTemplateNames": ["temt-<svc>-template"]}
+    temt: run: ssh -T temt-<svc> 'sudo -n cat /var/lib/cloud/data/instance-id'
+
+環境変数 `TEMT_VERBOSE` を空でない値にしても同じである。ssh でつなぐときに temt が
+していることは、こちらで見る。
+
+    TEMT_VERBOSE=1 ssh temt-<svc>
 
 ### 一覧の表
 
@@ -534,7 +553,8 @@ temt のセキュリティグループも使うなら、`[launch-template]` の 
     temt-<svc> start
 
 `start` は、インスタンスが動き出し、SSM エージェントが応答するまで待つ。ふつう
-1〜2 分かかる。段階が進むたびに 1 行ずつ表示する。設定ファイルに
+1〜2 分かかる。段階が進むたびに 1 行ずつ表示する。新しく起動したときは、どの AMI
+から起動したかを、名前と ID で表示する。設定ファイルに
 `WaitForSsm = false` があれば、動き出したところで終わる（[conf.md](conf.md#最上位)）。
 `apply` でインスタンスロールとインスタンスプロファイルを作った（作り直した）直後は、
 IAM の反映が追いつかずに、`start` が止まったり、SSM エージェントを締め切りまで待って

@@ -49,6 +49,7 @@ from temt import (
     status,
     stop,
     terminate,
+    verbose,
 )
 from temt.names import INSTANCE_ID_RULE, LABEL_RULE, USER_NAME_RULE, Service, defaults_path
 from temt.table import tilde
@@ -307,6 +308,26 @@ def test_a_local_command_takes_no_profile_or_region(temt: Temt, command: str, fl
     args = [*command.split(), *SVC, *COMMANDS[command][0]]
     assert temt.reject(flag, "x", *args) == f"Error: {flag} is not allowed; it does not call AWS."
     assert temt.reject(*args, flag, "x") == f"Error: No such option '{flag}'."
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_verbose_goes_before_or_after_the_command(temt: Temt, command: str) -> None:
+    """--verbose は、AWS を呼ばないコマンドも含めて、temt の直後にもコマンドの後ろにも置ける。
+    値が無いので、両方に置いてもよい。
+    """
+    args = [*command.split(), *SVC, *COMMANDS[command][0]]
+    _ = temt.call(*args)
+    assert not verbose.enabled()
+    for given in (["--verbose", *args], [*args, "--verbose"], ["--verbose", *args, "--verbose"]):
+        os.environ.pop(verbose.ENV, None)
+        _ = temt.call(*given)
+        assert verbose.enabled()
+
+
+def test_the_variable_turns_verbose_on(temt: Temt, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(verbose.ENV, "1")
+    _ = temt.call("status", *SVC)
+    assert verbose.enabled()
 
 
 def test_a_value_is_the_next_word_even_if_it_starts_with_a_dash(temt: Temt) -> None:
@@ -795,7 +816,14 @@ def test_the_help_lists_targets_verbs_and_short_forms(
     for target, group in cli.cli.commands.items():
         if isinstance(group, click.Group):
             assert f"  {target:<9} {' '.join(group.commands)}" in lines
-    for option in ("--svc SVC", "--profile PROFILE", "--region REGION", "--version", "--help"):
+    for option in (
+        "--svc SVC",
+        "--profile PROFILE",
+        "--region REGION",
+        "--verbose",
+        "--version",
+        "--help",
+    ):
         assert f"  {option}" in text
     short = " ".join(text.split("Short forms:\n", 1)[1].split("\n\n", 1)[0].split())
     assert short == (
@@ -809,13 +837,13 @@ def test_the_help_of_a_target_lists_every_option_of_its_verbs(
 ) -> None:
     _ = wide
     text = " ".join(help_of(capsys, "app").split())
-    assert "list [--svc SVC] [--format COLUMNS] show --svc SVC APP_ID" in text
+    assert "list [--svc SVC] [--format COLUMNS] [--verbose] show --svc SVC APP_ID" in text
     assert (
         "deploy --svc SVC APP [NAME=VALUE]... [--user USER] [--bake] [--reset] [--yes] "
-        "[--profile PROFILE] [--region REGION]"
+        "[--profile PROFILE] [--region REGION] [--verbose]"
     ) in text
     text = " ".join(help_of(capsys, "sg").split())
-    assert "add --svc SVC PORT [CIDR] [--description TEXT] remove" in text
+    assert "add --svc SVC PORT [CIDR] [--description TEXT] [--verbose] remove" in text
     text = " ".join(help_of(capsys, "instance").split())
     assert "terminate --svc SVC [INSTANCE_ID]... [--async] [--yes] [--profile" in text
 
@@ -835,6 +863,7 @@ def test_the_help_of_a_command_lists_its_options(
         "--yes",
         "--profile",
         "--region",
+        "--verbose",
         "--help",
     ]
     assert "[required]" in text

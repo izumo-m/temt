@@ -7,7 +7,8 @@ AMI を、ami delete が引数の AMI を引くのに使う。サービスの最
 apply が起動テンプレートを作るときと、show と destroy が見せるときに使う。Session を
 作るのもここで、--svc を付けたコマンドには設定ファイルから、無いコマンドには
 --profile と --region から作る（env_session）。後者が知らせるアカウントも STS から読み、
-environment がそれを 1 行で知らせる。新しく書く設定ファイルの AwsProfile を決める
+environment がそれを 1 行で知らせる。どちらの Session から作るクライアントも、冗長モード
+なら呼ぶ API を知らせる（_Session）。新しく書く設定ファイルの AwsProfile を決める
 written_profile もここに置く。AWS が返した時刻や deploy の記録の時刻を表示の
 形にする when と cell_time、応答からタグの値を引く tag もここに置く。
 
@@ -28,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 import boto3
 from botocore.exceptions import ClientError, ProfileNotFound
 
-from temt import conf, msg
+from temt import conf, msg, verbose
 from temt.conf import Conf
 from temt.msg import TemtError
 from temt.names import PREFIX, defaults_path
@@ -108,6 +109,13 @@ def written_profile() -> str | None:
     return next((os.environ[name] for name in PROFILE_ENV if os.environ.get(name)), None)
 
 
+class _Session(boto3.Session):
+    """temt が使う Session。作るクライアントは、冗長モードなら呼ぶ API を知らせる。"""
+
+    def client(self, *args: Any, **kwargs: Any) -> Any:
+        return verbose.watch(super().client(*args, **kwargs))
+
+
 def session(values: Conf) -> boto3.Session:
     """プロファイルとリージョンを渡して Session を作る。
 
@@ -118,7 +126,7 @@ def session(values: Conf) -> boto3.Session:
     入れる。環境変数は cli が取り除く前に conf.ENV_REGION に控えてある。
     """
     resolve_region(values)
-    return boto3.Session(profile_name=profile(values), region_name=values.AwsRegion)
+    return _Session(profile_name=profile(values), region_name=values.AwsRegion)
 
 
 def resolve_region(values: Conf) -> None:
@@ -153,7 +161,7 @@ def env_session(region: str | None) -> boto3.Session:
     boto3 は AWS_REGION を読まないので、temt が読んで渡す。決まらなければエラーにする。
     """
     common = conf.common_values()
-    session = boto3.Session(
+    session = _Session(
         profile_name=_env_profile(common),
         region_name=region or common.get("AwsRegion") or conf.ENV_REGION,
     )

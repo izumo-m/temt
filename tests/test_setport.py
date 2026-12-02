@@ -534,7 +534,14 @@ def test_it_launches_and_resends_while_the_agent_cannot_take_it(
     checked(aws_stubs)
     applied(aws_stubs)
     aws_stubs.ec2.add_response("describe_instances", reservations(), SEARCH)
-    aws_stubs.ec2.add_response("run_instances", {"Instances": [{"InstanceId": INSTANCE}]}, LAUNCH)
+    aws_stubs.ec2.add_response(
+        "run_instances", {"Instances": [{"InstanceId": INSTANCE, "ImageId": OLD}]}, LAUNCH
+    )
+    aws_stubs.ec2.add_response(
+        "describe_images",
+        {"Images": [{"ImageId": OLD, "Name": "temt-dev-main-2609201200", "State": "available"}]},
+        {"ImageIds": [OLD]},
+    )
     aws_stubs.ec2.add_response(
         "describe_instances", reservations(an_instance(INSTANCE, "running")), BY_ID
     )
@@ -562,7 +569,7 @@ def test_it_launches_and_resends_while_the_agent_cannot_take_it(
     aws_stubs.done()
     assert block_port(ready) == "2222"
     lines = told(capsys.readouterr().out)
-    assert f"launched {INSTANCE} from {TEMPLATE}" in lines
+    assert f"launched {INSTANCE} from {TEMPLATE}: temt-dev-main-2609201200 ({OLD})" in lines
     # 送り直しに 1 回、記録を 2 回、停止を 1 回待った
     assert clock.slept == [wait.INTERVAL] * 5
 

@@ -83,6 +83,8 @@ The service is selected with `--svc <svc>`:
   (after the verb, or after a short form). The service command puts `--svc` right after
   `temt`; the `ProxyCommand` puts it after the command. Giving one on both sides is a
   usage error. Rejected: also between the target and the verb.
+- `--verbose` ([Verbose mode](#verbose-mode)) may come on either side too, and on both:
+  it has no value that could disagree.
 - Every other option comes after the command, since which options exist depends on the
   verb. Rejected: accepting them right after `temt` too.
 - An option repeated after the command takes its last value (click). Exception: `--svc`
@@ -186,8 +188,9 @@ operations can be typed in this form.
   stderr closes early (`| head`, `2>&1 | head`), the rest of that stream is dropped
   silently and the command goes on. The stderr of ssh, and of `install` and `uninstall`
   through it, is not read by temt, so such a reader may still cut ssh off.
-- Progress lines carry the time; warnings, and the findings of IAM Access Analyzer listed
-  before an error, carry the program name (`temt: warning:`, `temt:`). An error that ends
+- Progress lines carry the time; warnings, the findings of IAM Access Analyzer listed
+  before an error, and the lines of verbose mode carry the program name
+  (`temt: warning:`, `temt:`). An error that ends
   the command is an `Error:` line (click's form).
 - A path under the home directory is shown starting with `~/`
   (`~/.config/temt/<svc>.toml`), in every message, errors from the OS included (the
@@ -218,6 +221,36 @@ operations can be typed in this form.
   ([commands/service.md](commands/service.md#diff)) and of `sg diff`
   ([commands/sg.md](commands/sg.md#sg-diff)). The help of `--help` and the version of
   `--version` are ASCII.
+
+### Verbose mode
+
+- Verbose mode is on with `--verbose`, or with the environment variable `TEMT_VERBOSE`
+  set to a non-empty value. temt then reports, one line each on stderr, every AWS API
+  it calls and every external command it runs (`ssh`, `ssh-keygen`, and the `aws` that
+  `proxy` becomes), just before doing so.
+- An API line is `temt: aws: <service> <operation>` in aws-cli's names, followed by the
+  parameters as one line of JSON (nothing when there are none). Responses are not
+  shown. Every call is reported, those of paging and of the SDK's waiters included.
+- Calls the SDK makes on its own to obtain credentials (for a profile that assumes a
+  role or uses SSO) are not reported: their parameters carry tokens.
+- A command line is `temt: run: <command line>`, with each argument quoted as for a
+  shell. It is one line, so a newline inside an argument (the scripts `deploy` runs on
+  the instance) shows as `?`.
+- The lines go to stderr, so stdout is the same with and without the mode (tables,
+  `diff`). Values are shown as they are (JSON writes a newline as `\n`), with
+  unprintable characters replaced by `?` as in other messages. Nothing is masked: what
+  the config file holds (user data, policies) and app values appear, as they do in
+  `diff` and `app show`.
+- Every command accepts `--verbose`, the ones that do not call AWS included; they have
+  nothing to report.
+- `--verbose` sets `TEMT_VERBOSE` for the run, so the ssh that `deploy` and
+  `app remove` run, and the `proxy` under it, report too. ssh passes its environment
+  to the ProxyCommand, so `TEMT_VERBOSE=1 ssh <name>` shows what `proxy` does; an
+  option cannot reach `proxy` there.
+- Decided by the requester: the parameters are included, since the names alone do not
+  show what was filtered or passed; both the option and the variable exist. Rejected:
+  names only; the botocore debug log (hundreds of lines for one command); the option
+  alone (it does not reach `proxy` when the user runs ssh); the variable alone.
 
 ### Bytes that cannot be read
 

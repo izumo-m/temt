@@ -27,7 +27,7 @@ from conftest import (
 )
 from types_boto3_ec2_instance_connect.client import EC2InstanceConnectClient
 
-from temt import aws, home, instances, keys, msg, proc, proxy, relay, wait
+from temt import aws, home, instances, keys, msg, proc, proxy, relay, verbose, wait
 from temt.msg import TemtError
 from temt.names import Service, defaults_path
 
@@ -373,6 +373,24 @@ def test_it_connects_through_session_manager(
     assert captured.out == ""
     # 待たなければ何も知らせない
     assert captured.err == ""
+
+
+def test_verbose_tells_the_command_it_becomes(
+    aws_stubs: Stubs,
+    configured: Service,
+    execs: Exec,
+    required: list[str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """冗長モードでは、置き換わる aws-cli のコマンドラインを、標準エラー出力に知らせる。"""
+    _ = required
+    verbose.enable()
+    ready(aws_stubs)
+    proxy.run(configured, 22)
+    assert len(execs.calls) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.splitlines()[-1] == f"temt: run: {' '.join(SSM_ARGV)}"
 
 
 def test_an_empty_login_means_session_manager(

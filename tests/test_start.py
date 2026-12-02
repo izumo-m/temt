@@ -21,6 +21,8 @@ from temt.names import Service
 NAME = "temt-dev-main"
 TEMPLATE = f"{NAME}-template"
 INSTANCE = "i-0123456789abcdef0"
+IMAGE = "ami-0123456789abcdef0"
+IMAGE_NAME = "temt-dev-main-2611301200"
 OTHER = "i-0fedcba9876543210"
 ADDRESS = "203.0.113.10"
 
@@ -46,6 +48,8 @@ LAUNCH = {
 # 手順 3 の問い合わせ
 AGENT = {"Filters": [{"Key": "InstanceIds", "Values": [INSTANCE]}]}
 # 状態が合わないときに、AWS が start-instances を断るメッセージ
+# 起動したことを知らせる行。どの AMI から起動したかを名前と ID で添える
+LAUNCHED = f"launched {INSTANCE} from {TEMPLATE}: {IMAGE_NAME} ({IMAGE})"
 REFUSED = f"The instance '{INSTANCE}' is not in a state from which it can be started."
 
 TIME_RE = re.compile(r"\d\d:\d\d:\d\d ")
@@ -65,9 +69,13 @@ def applied(stubs: Stubs) -> None:
     )
 
 
-def launched(stubs: Stubs) -> None:
-    """手順 2 の起動の応答を積む。"""
-    stubs.ec2.add_response("run_instances", {"Instances": [{"InstanceId": INSTANCE}]}, LAUNCH)
+def launched(stubs: Stubs, name: str | None = IMAGE_NAME) -> None:
+    """手順 2 の起動と、起動に使った AMI を名前で引く応答を積む。name が None なら AMI は無い。"""
+    stubs.ec2.add_response(
+        "run_instances", {"Instances": [{"InstanceId": INSTANCE, "ImageId": IMAGE}]}, LAUNCH
+    )
+    images = [] if name is None else [{"ImageId": IMAGE, "Name": name, "State": "available"}]
+    stubs.ec2.add_response("describe_images", {"Images": images}, {"ImageIds": [IMAGE]})
 
 
 def agent(status: str) -> dict[str, Any]:
@@ -107,7 +115,7 @@ def test_it_launches_and_waits_until_login_is_possible(
     assert (configured.known_hosts_dir / lock.LOCK_NAME).exists()
     err = capsys.readouterr().out
     assert told(err) == [
-        f"launched {INSTANCE} from {TEMPLATE}",
+        LAUNCHED,
         f"{INSTANCE} is running",
         f"{INSTANCE} is ready for login",
     ]
@@ -136,9 +144,23 @@ def test_it_ends_at_running_without_waiting_for_ssm(
 
     aws_stubs.done()
     assert told(capsys.readouterr().out) == [
-        f"launched {INSTANCE} from {TEMPLATE}",
+        LAUNCHED,
         f"{INSTANCE} is running",
     ]
+
+
+def test_it_shows_only_the_ami_id_when_the_name_is_not_found(
+    aws_stubs: Stubs, configured: Service, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """起動に使った AMI が名前で引けなければ（直後に登録を解除されたなど）、ID だけを出す。"""
+    applied(aws_stubs)
+    aws_stubs.ec2.add_response("describe_instances", reservations(), SEARCH)
+    launched(aws_stubs, name=None)
+
+    start.run(configured, is_async=True)
+
+    aws_stubs.done()
+    assert told(capsys.readouterr().out) == [f"launched {INSTANCE} from {TEMPLATE}: {IMAGE}"]
 
 
 def test_it_makes_the_known_hosts_directories_private(
@@ -364,7 +386,7 @@ def test_it_launches_when_the_only_instance_is_shutting_down(
     start.run(configured, is_async=True)
 
     aws_stubs.done()
-    assert told(capsys.readouterr().out) == [f"launched {INSTANCE} from {TEMPLATE}"]
+    assert told(capsys.readouterr().out) == [LAUNCHED]
 
 
 def test_it_does_not_count_an_instance_that_is_shutting_down(
@@ -692,7 +714,7 @@ def test_async_returns_as_soon_as_it_launches(
 
     aws_stubs.done()
     assert clock.slept == []
-    assert told(capsys.readouterr().out) == [f"launched {INSTANCE} from {TEMPLATE}"]
+    assert told(capsys.readouterr().out) == [LAUNCHED]
 
 
 @pytest.mark.parametrize("state", ["shutting-down", "terminated"])
@@ -717,7 +739,7 @@ def test_it_stops_when_the_new_instance_goes_away_right_after_launch(
     # エージェントは積んでいないので、待てば Stubber が失敗する
     aws_stubs.done()
     assert clock.slept == []
-    assert told(capsys.readouterr().out) == [f"launched {INSTANCE} from {TEMPLATE}"]
+    assert told(capsys.readouterr().out) == [LAUNCHED]
 
 
 @pytest.mark.parametrize("launch", [True, False])

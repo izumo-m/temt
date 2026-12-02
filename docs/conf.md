@@ -644,13 +644,14 @@ Resource = [
 
 ## 設定ファイルに書かないもの
 
-次のものは、設定ファイルではなく環境変数で与える。`TEMT_LOGIN` は空なら無いのと同じに
-扱う。
+次のものは、設定ファイルではなく環境変数で与える。`TEMT_LOGIN` と `TEMT_VERBOSE` は、
+空なら無いのと同じに扱う。
 
 | 名前 | 読むコマンド | 値 |
 | --- | --- | --- |
 | `TEMT_LOGIN` | `proxy` | ssh でインスタンスへつなぐ経路。`ssm`（Session Manager 経由）か `direct`（パブリック IP へ直接）。無ければ `ssm`。それ以外の値はエラー |
 | `TEMT_CONF_DIR` | すべて | 設定ファイルとアプリを置くディレクトリ。無ければ `~/.config/temt` |
+| `TEMT_VERBOSE` | すべて | 空でなければ、冗長モードにする（[usage.md](usage.md#冗長モード)） |
 | `TEMT_SSH_DIR` | `--svc` を付けたもののうち ssh の設定、鍵、ロックを使うもの（`apply`、`proxy` など）と、`ami prune` | ssh の設定・鍵・known_hosts を置くディレクトリ。無ければ `~/.ssh/temt` |
 | `AWS_PROFILE` | AWS を使うすべて（`proxy` を含む） | `--profile` も `AwsProfile` も無いときに使う AWS のプロファイル（[最上位](#最上位)） |
 | `AWS_REGION`、`AWS_DEFAULT_REGION` | AWS を使うすべて（`proxy` を含む） | `--region` も `AwsRegion` も無いときに使うリージョン（[最上位](#最上位)） |
