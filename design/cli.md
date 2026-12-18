@@ -276,7 +276,23 @@ file names) are treated the same way everywhere:
 
 ### Exit codes
 
-- 1 for failure, 2 for a usage error (click's codes).
+- The exit code tells what runs next (`&&`, a script) whether what was asked for is
+  done. It does not tell whether something abnormal happened.
+  - 0: done. This includes the cases where it was already so or there was nothing to do
+    (`stop` with no instance, `apply` with no differences, `ami prune` with nothing to
+    delete), and a command that only shows, when it showed everything (`diff`, whether or
+    not there are differences).
+  - 1: not done, whatever the reason: a failure; part of it left undone (`service list`
+    that skipped files, `ami prune` that kept an AMI it was deleting); a target named on
+    the command line that does not exist (`terminate <instance ID>`, `sg remove`); a
+    confirmation answered other than `y`; Ctrl-C.
+  - 2: a usage error (click's code).
+- A declined confirmation is 1 because the command asked for (`bake`, ...) was not
+  carried out: in `bake && terminate --yes`, answering `N` to `bake` must not go on to
+  terminate the unbaked instance. Rejected: 0 on the ground that declining is the user's
+  choice and nothing abnormal; `grep` finding nothing is 1 as well. In `ami prune`, what
+  is asked for is to delete the AMIs the user approves, so declining an AMI, or all of
+  them, is 0 ([commands/ami.md](commands/ami.md#ami-prune)).
 - A usage error found while running (an unknown column in `--format`, a `--region` that
   differs from `AwsRegion`, ...) is shown like those of the command line, with the usage
   line of the running command ([Parsing](#parsing)).
@@ -401,7 +417,9 @@ as absent for most commands. The rules are in
 - The list of targets goes to stdout and the prompt to stderr; `stop`, `terminate`, and
   `reboot` print no separate list and name their targets (instance IDs and states) in
   the prompt itself. The answer is read from stdin. Except in `ami prune` (above), any
-  answer other than `y` or `Y` ends with exit code 1 without doing anything.
+  answer other than `y` or `Y` ends with exit code 1 without doing anything
+  ([Exit codes](#exit-codes)). Declining is the user's choice, so it is reported as
+  cancelled, not as an error.
 - `--yes` skips the confirmation. If stdin is not a terminal and `--yes` is not given,
   the command exits saying `--yes` is needed.
 

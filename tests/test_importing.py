@@ -810,7 +810,7 @@ def test_it_changes_nothing_when_the_answer_is_not_y(
     assert not service.conf_path.exists()
     captured = capsys.readouterr()
     assert captured.out == listing(*SHOWN)
-    assert captured.err == PROMPT + "Error: cancelled\n"
+    assert captured.err == PROMPT + "cancelled\n"
 
 
 def test_it_needs_yes_when_stdin_is_not_a_terminal(

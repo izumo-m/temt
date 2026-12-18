@@ -16,7 +16,7 @@ import sys
 import time
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager, suppress
-from typing import TextIO
+from typing import IO, Any, TextIO, override
 
 import click
 
@@ -32,6 +32,21 @@ class TemtError(click.ClickException):
     """利用者に見せて終了するエラー。click が Error: を付けて標準エラー出力に書き、終了
     コード 1 で終える。
     """
+
+
+class Cancelled(TemtError):
+    """確認に y と答えなかったので、何もせずに終わる。
+
+    頼まれたことをしていないので、終了コードは 1 である。断るのは利用者が選んだことで、
+    エラーではないので、Error: を付けずに書く。
+    """
+
+    def __init__(self) -> None:
+        super().__init__("cancelled")
+
+    @override
+    def show(self, file: IO[Any] | None = None) -> None:
+        click.echo(self.format_message(), file=file, err=True)
 
 
 class UsageError(click.UsageError, TemtError):
@@ -196,7 +211,7 @@ def ask(question: str | Callable[[], str], *, yes: bool) -> bool:
 def confirm(question: str | Callable[[], str], *, yes: bool) -> None:
     """ask で問いかけ、y と答えなければ終了する。yes なら問いかけない。"""
     if not ask(question, yes=yes):
-        raise TemtError("cancelled")
+        raise Cancelled
 
 
 def warn(text: str) -> None:
