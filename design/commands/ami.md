@@ -123,7 +123,7 @@ their snapshots. The environment and the range of AMIs are as in `ami list`: wit
 decided as in [Commands without --svc](../config.md#commands-without---svc). No lock is
 taken at the start; in 4, the lock of the AMI's service is taken for each AMI deleted.
 The value of `TEMT_SSH_DIR`, which decides where the locks are, is checked before
-starting so that the command does not stop after the confirmation.
+starting so that the command does not stop after a confirmation.
 
 1. Collect temt's AMIs as `ami list` does and narrow to candidates: names of the form
    `temt-<value of temt:service>-<YYMMDDHHMM>` (names `bake` and `service import` make),
@@ -137,12 +137,16 @@ starting so that the command does not stop after the confirmation.
    without deleting anything. An AMI that becomes `available` and is pointed at by `bake`
    while the templates are being read is not deleted.
 3. If there is nothing to delete, say so and finish. Otherwise list only what will be
-   deleted and confirm once; with `--svc`, the confirmation names the region and the
-   account. AMIs kept because they are referred to are not listed (use `ami list` to
+   deleted. AMIs kept because they are referred to are not listed (use `ami list` to
    check).
-4. Handle the AMIs to delete one at a time, in this order. When one is kept, warn with
-   the reason and continue with the rest; at the end, list all kept ones and exit with an
-   error.
+4. Handle the listed AMIs one at a time, in this order: confirm the AMI, and if the
+   answer is `y`, delete it at once (below) before asking about the next. Any other
+   answer skips that AMI only; skipping is the user's choice, not a failure, so skipping
+   every AMI ends with exit code 0. With `--svc`, each confirmation names the region and
+   the account; the account is looked up once, at the first confirmation. With `--yes`,
+   every listed AMI is deleted without asking. When an AMI being deleted is kept, warn
+   with the reason and continue with the rest; at the end, list all kept ones and exit
+   with an error.
    1. Take the lock of the service named by the AMI's `temt:service`. If another command
       holds it, it cannot be taken, so keep the AMI. If there is no known_hosts
       directory for the service (where the lock file lives), no command for that service
@@ -152,7 +156,7 @@ starting so that the command does not stop after the confirmation.
       service, so also proceed without the lock.
    2. Look at every version of every template again as in step 2. If a version refers to
       the AMI or cannot be resolved to an AMI, keep it, because `bake` may have pointed a
-      template at it while the confirmation was waiting.
+      template at it while the confirmations were waiting.
    3. Deregister the AMI and delete its snapshots. If AWS refuses, keep it. If no answer
       comes from AWS (connection failure, ...), stop there. For snapshots that could not
       be deleted, warn with the reason AWS returned.

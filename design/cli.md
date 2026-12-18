@@ -381,6 +381,9 @@ as absent for most commands. The rules are in
   `[y/N]`: `apply`, `stop`, `terminate`, `reboot`, `bake`, `destroy`, `service import`,
   `ami prune`, `ami delete`, `role import`, `role delete`, `set-port`, and `deploy` and
   `app remove` with `--bake`.
+- `ami prune` asks once for each AMI to delete instead of once for all
+  ([commands/ami.md](commands/ami.md#ami-prune)); an answer other than `y` skips only
+  that AMI and does not end the command.
 - `apply` ends without asking if there are no differences. For a new service it also
   asks first whether to create it ([commands/service.md](commands/service.md#apply)).
 - The confirmations of these commands with `--svc` name the region and the account the
@@ -397,8 +400,8 @@ as absent for most commands. The rules are in
   region's resources are affected is enough).
 - The list of targets goes to stdout and the prompt to stderr; `stop`, `terminate`, and
   `reboot` print no separate list and name their targets (instance IDs and states) in
-  the prompt itself. The answer is read from stdin. Any answer other than `y`
-  or `Y` ends with exit code 1 without doing anything.
+  the prompt itself. The answer is read from stdin. Except in `ami prune` (above), any
+  answer other than `y` or `Y` ends with exit code 1 without doing anything.
 - `--yes` skips the confirmation. If stdin is not a terminal and `--yes` is not given,
   the command exits saying `--yes` is needed.
 

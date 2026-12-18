@@ -166,16 +166,17 @@ def columns(lines: Sequence[Sequence[str]]) -> None:
         tell(f"  {'  '.join(cells)}  {line[-1]}\n")
 
 
-def confirm(question: str | Callable[[], str], *, yes: bool) -> None:
-    """[y/N] で問いかけ、y と答えなければ終了する。yes なら問いかけない。
+def ask(question: str | Callable[[], str], *, yes: bool) -> bool:
+    """[y/N] で問いかけ、y と答えたかを返す。yes なら問いかけずに True を返す。
 
     question は問いの文か、問う直前に文を作る関数である。関数は、問いかけないとき（yes の
     ときと、標準入力が端末でないとき）には呼ばない。文に AWS から引く値を入れるのに使う。
+    標準入力が端末でなければ、答えを読めないので終了する。
     プロンプトは、標準出力をファイルやパイプに回しても見えるよう、標準エラー出力に書き、
     答えは標準入力から読む。input() はプロンプトを標準出力に出すので使わない。
     """
     if yes:
-        return
+        return True
     if sys.stdin is None or not sys.stdin.isatty():
         raise TemtError("cannot ask for confirmation: stdin is not a terminal; pass --yes")
     if callable(question):
@@ -189,7 +190,12 @@ def confirm(question: str | Callable[[], str], *, yes: bool) -> None:
     if not answer:
         # Ctrl-D は端末に何も出さないので、行を閉じる
         _write(sys.stderr, "\n")
-    if answer.strip() not in ("y", "Y"):
+    return answer.strip() in ("y", "Y")
+
+
+def confirm(question: str | Callable[[], str], *, yes: bool) -> None:
+    """ask で問いかけ、y と答えなければ終了する。yes なら問いかけない。"""
+    if not ask(question, yes=yes):
         raise TemtError("cancelled")
 
 
