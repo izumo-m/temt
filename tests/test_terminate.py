@@ -167,7 +167,7 @@ def test_it_changes_nothing_when_the_answer_is_not_y(
     assert file.exists()
     err = capsys.readouterr().err
     assert err.startswith(PROMPT)
-    assert err.endswith("Error: cancelled\n")
+    assert err.endswith("cancelled\n")
 
 
 def test_it_cancels_at_the_end_of_input(
@@ -189,7 +189,7 @@ def test_it_cancels_at_the_end_of_input(
     assert run_temt(["terminate", "--svc", "dev-main"]) == 1
 
     aws_stubs.done()
-    assert capsys.readouterr().err == f"{PROMPT}\nError: cancelled\n"
+    assert capsys.readouterr().err == f"{PROMPT}\ncancelled\n"
 
 
 def test_it_needs_yes_when_stdin_is_not_a_terminal(

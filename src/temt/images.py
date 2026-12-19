@@ -14,9 +14,9 @@ temt の AMI は、自分のアカウントにあって temt:service タグを�
 
 ami prune と force なしの ami delete は、bake が待っている pending の AMI を消さない。
 bake は AMI が available になってからテンプレートを向けるので、その短い間の AMI は
-どのテンプレートからも指されない。ami prune は、確認の後、AMI を 1 つ消すたびに
-その AMI のサービスのロックを取り、テンプレートを読み直してから消すので、並行する
-bake の AMI は消さない。取れなければ、その AMI を残して次へ進む。ami delete
+どのテンプレートからも指されない。ami prune は、AMI ごとに確認し、y と答えた AMI を
+消すときに、その AMI のサービスのロックを取り、テンプレートを読み直してから消すので、
+並行する bake の AMI は消さない。取れなければ、その AMI を残して次へ進む。ami delete
 はロックを取らない。
 
 ami list の表は table が、ami prune と ami delete の一覧は msg が標準出力に書き、
@@ -27,9 +27,10 @@ ami list の表は table が、ami prune と ami delete の一覧は msg が標�
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
@@ -282,13 +283,24 @@ def _prune_one(ec2: EC2Client, image: Image) -> str | None:
     return None
 
 
+def _prune_question(image: Image, place: Callable[[], str] | None) -> Callable[[], str]:
+    """ami prune で AMI 1 つを消すかの問い。place があれば、リージョンとアカウントを添える。"""
+
+    def question() -> str:
+        where = "" if place is None else f" {place()}"
+        return f"deregister {image.image_id} ({image.name or NO_NAME}) and its snapshots{where}?"
+
+    return question
+
+
 def prune(service: Service | None, region: str | None, *, yes: bool) -> None:
     """どの起動テンプレートのどのバージョンからも指されていない temt の AMI を消す。
 
     service があれば、そのサービスの AMI だけを候補にする。他のサービスが ImageId で
     指していることがあるので、指されているかは、すべてのテンプレートで確かめる。
-    消すものだけを挙げて確認する。yes なら確認しない。1 つずつ _prune_one で消し、
-    残したものは警告して残りを続け、最後にまとめて知らせる。
+    消すものだけを挙げてから、AMI ごとに問い、y と答えたものをすぐ _prune_one で消す。
+    yes なら問わずにすべて消す。y と答えなかった AMI は、利用者が選んだことなので
+    エラーにしない。消そうとして残したものは警告して残りを続け、最後にまとめて知らせる。
     """
     # ロックの場所は ssh ディレクトリの下にある。TEMT_SSH_DIR の誤りは、確認の後で
     # AMI を消す途中に止まらないよう、ここで先に出す
@@ -310,15 +322,21 @@ def prune(service: Service | None, region: str | None, *, yes: bool) -> None:
     rows = [_row(one) for one in doomed]
     msg.tell("not used by any launch template:\n")
     msg.columns(rows)
-    _confirm(session, svc, f"deregister {_count(len(doomed))} and their snapshots", yes=yes)
+    # --svc があれば、問いにリージョンとアカウントを添える。無ければ、環境は始めに 1 行で
+    # 知らせてある。アカウントは、初めて問うときに 1 度だけ引く
+    place = None if svc is None else cache(lambda: aws.place(session))
+    chosen = 0
     left: list[str] = []
     for one in doomed:
+        if not msg.ask(_prune_question(one, place), yes=yes):
+            continue
+        chosen += 1
         why = _prune_one(ec2, one)
         if why is not None:
             msg.warn(f"keeping {one.image_id}: {why}")
             left.append(one.image_id)
     if left:
-        raise TemtError(f"kept {len(left)} of {_count(len(doomed))}: {', '.join(left)}")
+        raise TemtError(f"kept {len(left)} of {_count(chosen)}: {', '.join(left)}")
 
 
 def _reasons_to_keep(image: Image, refs: References) -> list[str]:

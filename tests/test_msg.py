@@ -241,3 +241,15 @@ def test_a_closed_stdout_sends_everything_to_stderr(
 def test_raw_writes_the_bytes_as_they_are(capsysbinary: pytest.CaptureFixture[bytes]) -> None:
     msg.raw("é\n".encode())
     assert capsysbinary.readouterr() == ("é\n".encode(), b"")
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"), [("y\n", True), ("Y\n", True), ("n\n", False), ("", False)]
+)
+def test_ask_returns_whether_the_answer_is_yes(
+    monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool
+) -> None:
+    """y 以外の答えでも終了せず、False を返す。"""
+    monkeypatch.setattr(sys, "stdin", Terminal(answer))
+    assert msg.ask("deregister ami-0?", yes=False) is expected
+    assert msg.ask("deregister ami-0?", yes=True) is True

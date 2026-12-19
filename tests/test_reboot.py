@@ -285,7 +285,7 @@ def test_it_changes_nothing_when_the_answer_is_not_y(
     assert run_temt(["reboot", "--svc", "dev-main"]) == 1
 
     aws_stubs.done()
-    assert capsys.readouterr() == ("", f"{PROMPT}Error: cancelled\n")
+    assert capsys.readouterr() == ("", f"{PROMPT}cancelled\n")
 
 
 def test_it_needs_the_agent_online_to_wait(

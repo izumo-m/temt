@@ -700,7 +700,7 @@ def test_import_changes_nothing_when_the_answer_is_not_y(
 
     aws_stubs.done()
     assert text_of(imported) == IMPORTED
-    assert capsys.readouterr().err == IMPORT_PROMPT + "Error: cancelled\n"
+    assert capsys.readouterr().err == IMPORT_PROMPT + "cancelled\n"
 
 
 def test_import_needs_yes_when_stdin_is_not_a_terminal(
@@ -1309,7 +1309,7 @@ def test_delete_changes_nothing_when_the_answer_is_not_y(
     aws_stubs.done()
     captured = capsys.readouterr()
     assert captured.out == listing(PROFILE_LINE, ROLE_LINE)
-    assert captured.err == DELETE_PROMPT + "Error: cancelled\n"
+    assert captured.err == DELETE_PROMPT + "cancelled\n"
 
 
 def test_delete_runs_from_the_command_line(

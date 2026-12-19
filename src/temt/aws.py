@@ -179,19 +179,21 @@ def account(session: boto3.Session) -> str:
     return field(session.client("sts").get_caller_identity(), "Account")
 
 
-def confirm(session: boto3.Session, question: str, *, yes: bool) -> None:
-    """--svc を付けたコマンドの確認。question（? を除いた問い）に、扱うリージョンと
-    アカウントを添えて問う。
+def place(session: boto3.Session) -> str:
+    """--svc を付けたコマンドの確認に添える、扱うリージョンとアカウント。
 
     --profile や --region を付け忘れて、別のリージョンやアカウントを扱おうとしていれば、
-    ここで気づける。アカウントは問うときだけ STS から引く。yes なら問わないので引かない。
+    確認で気づける。アカウントは STS から引くので、問うときにだけ呼ぶ。
     """
-    msg.confirm(
-        lambda: (
-            f"{question} in {printable(str(session.region_name))} (account {account(session)})?"
-        ),
-        yes=yes,
-    )
+    return f"in {printable(str(session.region_name))} (account {account(session)})"
+
+
+def confirm(session: boto3.Session, question: str, *, yes: bool) -> None:
+    """--svc を付けたコマンドの確認。question（? を除いた問い）に、place を添えて問う。
+
+    yes なら問わないので、アカウントを引かない。
+    """
+    msg.confirm(lambda: f"{question} {place(session)}?", yes=yes)
 
 
 def environment(region: str | None) -> boto3.Session:

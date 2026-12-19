@@ -169,7 +169,7 @@ def test_it_changes_nothing_when_the_answer_is_not_y(
     aws_stubs.done()
     err = capsys.readouterr().err
     assert err.startswith(PROMPT)
-    assert err.endswith("Error: cancelled\n")
+    assert err.endswith("cancelled\n")
 
 
 def test_it_reports_that_there_is_no_instance(

@@ -142,18 +142,19 @@ def templates(stubs: Stubs, **found: list[tuple[int, str]]) -> None:
 
 
 class Terminal:
-    """端末につながった標準入力の代わり。"""
+    """端末につながった標準入力の代わり。answers を順に答え、尽きたら最後の答えを繰り返す。"""
 
-    def __init__(self, answer: str) -> None:
-        self.answer = answer
+    def __init__(self, *answers: str) -> None:
+        self.answers = answers
         self.reads = 0
 
     def isatty(self) -> bool:
         return True
 
     def readline(self) -> str:
+        answer = self.answers[min(self.reads, len(self.answers) - 1)]
         self.reads += 1
-        return self.answer
+        return answer
 
 
 def test_list_shows_every_temt_image_with_its_templates(
@@ -347,7 +348,7 @@ def test_prune_deregisters_the_images_no_template_uses(
     images.prune(None, None, yes=False)
 
     stubs.done()
-    assert terminal.reads == 1
+    assert terminal.reads == 2
     captured = capsys.readouterr()
     assert captured.out.startswith(
         "not used by any launch template:\n"
@@ -357,9 +358,11 @@ def test_prune_deregisters_the_images_no_template_uses(
     # 指されている AMI は挙げない
     assert NEW not in captured.out
     assert f"deregistered {OLD} (temt-dev-main-2609011200)" in captured.out
+    # AMI ごとに問い、y と答えたらすぐ消す
     assert captured.err == (
         f"{ENVIRONMENT}\n"
-        "deregister 2 AMIs and their snapshots? [y/N] "
+        f"deregister {LOOSE} (temt-api-2609021200) and its snapshots? [y/N] "
+        f"deregister {OLD} (temt-dev-main-2609011200) and its snapshots? [y/N] "
         f"temt: warning: snapshot snap-1 of {OLD}: client-error\n"
     )
 
@@ -380,17 +383,50 @@ def test_prune_with_nothing_to_deregister_does_not_ask(
     assert capsys.readouterr().out.splitlines()[-1] == "no AMIs to deregister"
 
 
-def test_prune_does_nothing_when_the_answer_is_no(
+def test_prune_deregisters_nothing_when_every_answer_is_no(
     stubs: Stubs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(sys, "stdin", Terminal("n\n"))
+    """どれも消さないのは利用者が選んだことなので、エラーにしない。"""
+    terminal = Terminal("n\n")
+    monkeypatch.setattr(sys, "stdin", terminal)
     identified(stubs)
     a_mix(stubs)
 
-    with pytest.raises(TemtError, match="cancelled"):
-        images.prune(None, None, yes=False)
+    images.prune(None, None, yes=False)
 
     # deregister-image を積んでいないので、呼べば Stubber が失敗する
+    stubs.done()
+    assert terminal.reads == 2
+
+
+def test_prune_deregisters_only_the_images_answered_yes(
+    stubs: Stubs, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "stdin", Terminal("n\n", "y\n"))
+    identified(stubs)
+    a_mix(stubs)
+    rechecked(stubs)
+    deregistered(stubs, OLD, "success")
+
+    images.prune(None, None, yes=False)
+
+    stubs.done()
+    captured = capsys.readouterr()
+    assert f"deregistered {OLD} (temt-dev-main-2609011200)" in captured.out
+    assert f"deregistered {LOOSE}" not in captured.out
+
+
+def test_prune_counts_only_the_images_answered_yes_when_it_keeps_one(
+    stubs: Stubs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "stdin", Terminal("y\n", "n\n"))
+    identified(stubs)
+    a_mix(stubs)
+    templates(stubs, **{"temt-dev-main-template": [(3, NEW)], "mine": [(1, LOOSE)]})
+
+    with pytest.raises(TemtError, match=f"^kept 1 of 1 AMI: {LOOSE}$"):
+        images.prune(None, None, yes=False)
+
     stubs.done()
 
 
@@ -710,18 +746,28 @@ def test_prune_of_a_service_names_the_region_and_the_account_when_it_asks(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """--svc を付ければ環境の行を出さないので、確認にリージョンとアカウントを添える。"""
+    """--svc を付ければ環境の行を出さないので、確認にリージョンとアカウントを添える。
+
+    アカウントは、AMI ごとには引かず、1 度だけ引く。
+    """
     monkeypatch.setattr(sys, "stdin", Terminal("n\n"))
-    listed(stubs, DEV_MAIN, an_image(OLD, "temt-dev-main-2609011200", "2026-09-01T03:00:00.000Z"))
+    listed(
+        stubs,
+        DEV_MAIN,
+        an_image(OLD, "temt-dev-main-2609011200", "2026-09-01T03:00:00.000Z"),
+        an_image(LOOSE, "temt-dev-main-2609021200", "2026-09-02T03:00:00.000Z"),
+    )
     templates(stubs)
     identified(stubs)
 
-    with pytest.raises(TemtError, match="cancelled"):
-        images.prune(configured, None, yes=False)
+    images.prune(configured, None, yes=False)
 
     stubs.done()
     assert capsys.readouterr().err == (
-        f"deregister 1 AMI and their snapshots in {REGION} (account {ACCOUNT})? [y/N] "
+        f"deregister {OLD} (temt-dev-main-2609011200) and its snapshots"
+        f" in {REGION} (account {ACCOUNT})? [y/N] "
+        f"deregister {LOOSE} (temt-dev-main-2609021200) and its snapshots"
+        f" in {REGION} (account {ACCOUNT})? [y/N] "
     )
 
 
